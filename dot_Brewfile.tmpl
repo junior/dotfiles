@@ -307,6 +307,11 @@ cask "claude"
 {{ if $host }}cask "claude-code"{{ else }}cask "claude-code@latest"{{ end }}
 cask "codex"
 cask "grammarly-desktop"
+# Perplexity's Mac app. It updates itself, as chatgpt and grammarly-desktop do,
+# and stays unpinned like them: `up`'s `brew upgrade` moves it when it falls
+# behind. If that upgrade ever fails on a root-owned bundle, the Chrome case, it
+# joins run_pin-self-updating-casks.sh.
+cask "perplexity"
 {{- if eq .chezmoi.arch "arm64" }}
 # Apple-silicon-only casks (their upstream ships no Intel build), gated on the
 # architecture rather than the machine name so an Intel Mac can share this

@@ -210,6 +210,7 @@ Homebrew from `dot_Brewfile.tmpl`; mise, from `dot_config/mise/config.toml.tmpl`
 | [claude-code@latest](https://claude.com/product/claude-code) | Terminal-based AI coding assistant |
 | [codex](https://github.com/openai/codex) | OpenAI's coding agent that runs in your terminal |
 | [grammarly-desktop](https://www.grammarly.com/desktop) | Grammarly for desktop |
+| [perplexity](https://www.perplexity.ai/personal-computer) | AI-powered answer engine with Personal Computer agent |
 | [sbx](https://github.com/docker/sbx-releases) | Build, run, and govern agents across the software development lifecycle |
 | [lm-studio](https://lmstudio.ai/) | Discover, download, and run local LLMs |
 
