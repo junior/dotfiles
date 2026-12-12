@@ -85,6 +85,7 @@ Homebrew from `dot_Brewfile.tmpl`; mise, from `dot_config/mise/config.toml.tmpl`
 | [mkcert](https://github.com/FiloSottile/mkcert) | Simple tool to make locally trusted development certificates |
 | [pinentry-mac](https://github.com/GPGTools/pinentry) | Pinentry for GPG on Mac |
 | [ripgrep](https://github.com/BurntSushi/ripgrep) | Search tool like grep and The Silver Searcher |
+| [shellcheck](https://www.shellcheck.net/) | Static analysis and lint tool, for (ba)sh scripts |
 | [skilla](https://junior.github.io/skilla) | Install Agent Skills and Agent Plugins from git repos - bash, no Node |
 | [terraform-docs](https://terraform-docs.io/) | Tool to generate documentation from Terraform modules |
 | [tfsec](https://aquasecurity.github.io/tfsec/latest/) | Static analysis security scanner for your terraform code |
