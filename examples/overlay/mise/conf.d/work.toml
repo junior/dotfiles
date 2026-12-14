@@ -8,3 +8,9 @@
 [tools."http:company-cli"]
 version = "1.2.3"
 url = "https://downloads.company.example/company-cli/{{version}}/company-cli-linux-amd64.tar.gz"
+
+# A tool from one of mise's backends, held to a version line. Argo CD's CLI (about
+# 265 MB) belongs here rather than in the public config: only a machine that talks
+# to Argo CD needs it, and with --core it should stay on its servers' minor line.
+[tools.argocd]
+version = "3.6"
