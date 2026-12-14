@@ -249,6 +249,7 @@ mise from `dot_config/mise/config.toml.tmpl` (no Homebrew on this box), plus the
 | Tool | What it is |
 | --- | --- |
 | [k10s](https://github.com/p10node/k10s) | Kubernetes TUI you can click: search, logs, exec and port-forward |
+| [argocd](https://argoproj.github.io/cd/) | GitOps Continuous Delivery for Kubernetes |
 | [cosign](https://github.com/sigstore/cosign) | Container Signing |
 | [helm](https://helm.sh/) | Kubernetes package manager |
 | [istioctl](https://istio.io/) | Istio configuration command-line utility |

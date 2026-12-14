@@ -74,6 +74,10 @@ go        = "latest"
 docker-cli = "latest"
 
 # --- Kubernetes / cloud-native ---
+# Argo CD's CLI, held to the minor line the servers run: with --core it runs
+# Argo CD's API code inside the command, against the cluster's own repo server,
+# so one login per server is replaced by the kube context. Move the pin with them.
+argocd    = "3.6"
 cosign    = "latest"
 helm      = "latest"
 istioctl  = "latest"
