@@ -53,6 +53,7 @@ Homebrew from `dot_Brewfile.tmpl`; mise, from `dot_config/mise/config.toml.tmpl`
 | [ktop](https://ktop.app/) | Top-like tool for your Kubernetes clusters |
 | [kubecolor](https://kubecolor.github.io/) | Colorize your kubectl output |
 | [kcx](https://github.com/junior/kcx) | One kubeconfig file per cluster: contexts, namespaces, cluster profiles, a read-only shell for AI tools |
+| [kubescape](https://kubescape.io) | Kubernetes testing according to Hardening Guidance by NSA and CISA |
 | [kubeshark](https://kubeshark.com) | API Traffic Analyzer providing real-time visibility into Kubernetes network |
 | [minikube](https://minikube.sigs.k8s.io/) | Run a Kubernetes cluster locally |
 | [operator-sdk](https://sdk.operatorframework.io/) | SDK for building Kubernetes applications |
