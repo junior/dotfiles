@@ -144,8 +144,8 @@ Homebrew from `dot_Brewfile.tmpl`; mise, from `dot_config/mise/config.toml.tmpl`
 
 | Tool | What it is |
 | --- | --- |
-| [cursor](https://www.cursor.com/) | Write, edit, and chat about your code with AI |
 | [ghostty](https://ghostty.org/) | Terminal emulator that uses platform-native UI and GPU acceleration |
+| [grok-build-app](https://www.cursor.com/) | Write, edit, and chat about your code with AI |
 | [visual-studio-code](https://code.visualstudio.com/) | Open-source code editor |
 
 ### Casks: browsers
@@ -220,7 +220,7 @@ Homebrew from `dot_Brewfile.tmpl`; mise, from `dot_config/mise/config.toml.tmpl`
 
 | Tool | What it is |
 | --- | --- |
-| [font-meslo-lg-nerd-font](https://github.com/ryanoasis/nerd-fonts) | MesloLG Nerd Font families (Meslo LG) |
+| [font-meslo-lg-nerd-font](https://github.com/ryanoasis/nerd-fonts) | Meslo LG patched with Nerd Fonts developer icons |
 
 ## wsl-work
 
