@@ -31,10 +31,10 @@
 #                                 otherwise.
 #   claude-signin reminders on    also add reminders to Reminders, so the phone gets
 #                                 them: two, 24 h and 4 h before each expected lapse,
-#                                 and one when Remote Control gives up, marked done
-#                                 when the app starts again. Run it at the Mac: macOS
-#                                 asks once to let it control Reminders. `reminders
-#                                 off` stops adding them.
+#                                 and one when Remote Control gives up, which stays
+#                                 until it is ticked off or a newer one replaces it.
+#                                 Run it at the Mac: macOS asks once to let it control
+#                                 Reminders. `reminders off` stops adding them.
 #
 # It reads the app's own log, ~/Library/Logs/Claude/main*.log, an internal format an
 # update may change: when it finds no sign-in it says so instead of guessing.
@@ -88,15 +88,14 @@ newest() {
 }
 
 # The oldest log line that matches $1 and is newer than epoch $2, in epoch seconds; 0
-# when there is none.
+# when there is none. The lines start with the local date and time, which sort as text.
 first_after() {
-  local f line e
+  local f after stamp
+  after=$(date -r "$2" '+%Y-%m-%d %H:%M:%S')
   for f in "$logdir"/main4.log "$logdir"/main3.log "$logdir"/main2.log "$logdir"/main1.log "$logdir"/main.log; do
     [ -r "$f" ] || continue
-    while IFS= read -r line; do
-      e=$(to_epoch "${line:0:19}") || continue
-      if [ "$e" -gt "$2" ]; then echo "$e"; return 0; fi
-    done < <(grep -E "$1" "$f" 2>/dev/null)
+    stamp=$(grep -E "$1" "$f" 2>/dev/null | awk -v after="$after" 'substr($0, 1, 19) > after { print substr($0, 1, 19); exit }')
+    if [ -n "$stamp" ]; then to_epoch "$stamp"; return 0; fi
   done
   echo 0
 }
@@ -144,69 +143,68 @@ end run
 EOF
 }
 
-# A reminder for the phone when Remote Control gives up ("add"), due two minutes on so
-# that it rings there once iCloud has carried it over. This Mac's earlier ones are
-# marked done first, and "back" only marks them done, when the app has started again.
-rc_remind() { # add EPOCH | back
+# A reminder for the phone when Remote Control gave up at epoch $1, due two minutes on
+# so that it rings there once iCloud has carried it over. This Mac's earlier ones are
+# marked done. This one is the user's to tick off: the log does not say when every
+# session is back.
+rc_remind() {
   [ -e "$state/reminders" ] || return 0
-  if [ -n "${CLAUDE_SIGNIN_NOTIFY:-}" ]; then "$CLAUDE_SIGNIN_NOTIFY" "reminder $1" "${2:-}"; return 0; fi
-  osascript - "$1" "$host" "$(when "${2:-$now}")" >/dev/null 2>&1 <<'EOF' || true
+  if [ -n "${CLAUDE_SIGNIN_NOTIFY:-}" ]; then "$CLAUDE_SIGNIN_NOTIFY" "reminder" "$1"; return 0; fi
+  osascript - "$host" "$(when "$1")" >/dev/null 2>&1 <<'EOF' || true
 on run argv
-  set tag to "Claude Remote Control on " & (item 2 of argv)
+  set tag to "Claude Remote Control on " & (item 1 of argv)
   tell application "Reminders"
     repeat with r in (every reminder whose name starts with tag and completed is false)
       set completed of r to true
     end repeat
-    if (item 1 of argv) is "add" then
-      set d to (current date) + 120
-      make new reminder with properties {name:tag & " gave up at " & (item 3 of argv), body:"The phone cannot reach some sessions on " & (item 2 of argv) & ". Send each one a message there; if that fails, quit and reopen the Claude app first.", due date:d, remind me date:d}
-    end if
+    set d to (current date) + 120
+    make new reminder with properties {name:tag & " gave up at " & (item 2 of argv), body:"The phone cannot reach some sessions on " & (item 1 of argv) & ". Send each one a message there; if that fails, quit and reopen the Claude app first.", due date:d, remind me date:d}
   end tell
 end run
 EOF
 }
 
-# The newest give-up; the app's last start; the newer of that and the last link to
-# connect; and the first give-up after each. The log names no session in these lines,
-# so a link that connects may be another session's: it ends the silence after a
-# warning, but not the reminder, which stays until the app starts again.
+# The newest give-up and the app's last start.
 rc_read() {
-  local connected
   rc_gaveup=$(newest "$rc_gaveup_re")
   rc_started=$(newest "$started_re")
-  connected=$(newest "$rc_back_re")
-  rc_back=$rc_started
-  [ "$connected" -gt "$rc_back" ] && rc_back=$connected
-  rc_first=0
-  [ "$rc_gaveup" -gt "$rc_back" ] && rc_first=$(first_after "$rc_gaveup_re" "$rc_back")
-  rc_since_start=0
-  [ "$rc_gaveup" -gt "$rc_started" ] && rc_since_start=$(first_after "$rc_gaveup_re" "$rc_started")
-  return 0
 }
 
 rc_check() {
-  local warned
+  local warned seen since back first=0
   rc_read
+  # The newest give-up the last warning covered; 0 when there was none, or when the app
+  # has started again since.
   warned=$(cat "$state/rc-warned" 2>/dev/null || echo 0)
-  # The app has started again since the give-up: the reminder for it is done.
   if [ "$warned" -gt 0 ] && [ "$rc_started" -gt "$warned" ]; then
     rm -f "$state/rc-warned"
     echo "$(date -r "$rc_started" '+%Y-%m-%d %H:%M') the app started again after Remote Control gave up" >> "$state/history"
-    rc_remind back
     warned=0
   fi
-  # A give-up after the last link to connect or the app's start, not warned about yet.
-  [ "$rc_first" -gt "$warned" ] || return 0
-  echo "$rc_first" > "$state/rc-warned"
-  echo "$(date -r "$rc_first" '+%Y-%m-%d %H:%M') Remote Control gave up" >> "$state/history"
-  notify "Remote Control gave up on $host" "Since $(when "$rc_first") the phone cannot reach some sessions on this Mac. Send each one a message here; if that fails, quit and reopen the Claude app first."
-  rc_remind add "$rc_first"
+  # The newest give-up an earlier check saw. The first check on a Mac takes every
+  # give-up before the last link to connect as old news.
+  seen=$(cat "$state/rc-seen" 2>/dev/null) || seen=$(newest "$rc_back_re")
+  since=$rc_started
+  [ "$seen" -gt "$since" ] && since=$seen
+  [ "$rc_gaveup" -gt "$since" ] && first=$(first_after "$rc_gaveup_re" "$since")
+  echo "$rc_gaveup" > "$state/rc-seen"
+  [ "$first" -gt 0 ] || return 0
+  # One warning for an outage: after it, silence until a link has connected again. The
+  # log names no session in these lines, so that link may be another session's.
+  if [ "$warned" -gt 0 ]; then
+    back=$(first_after "$rc_back_re" "$warned")
+    { [ "$back" -gt 0 ] && [ "$back" -lt "$rc_gaveup" ]; } || return 0
+  fi
+  echo "$rc_gaveup" > "$state/rc-warned"
+  echo "$(date -r "$first" '+%Y-%m-%d %H:%M') Remote Control gave up" >> "$state/history"
+  notify "Remote Control gave up on $host" "Since $(when "$first") the phone cannot reach some sessions on this Mac. Send each one a message here; if that fails, quit and reopen the Claude app first."
+  rc_remind "$first"
 }
 
 rc_status() {
   rc_read
-  [ "$rc_since_start" -gt 0 ] || return 0
-  echo "Remote Control: a link gave up at $(when "$rc_since_start") and the app has not started since, so the phone may not reach every session; send each one a message on this Mac, and if that fails quit and reopen the Claude app first"
+  [ "$rc_gaveup" -gt "$rc_started" ] || return 0
+  echo "Remote Control: a link last gave up at $(when "$rc_gaveup") and the app has not started since, so the phone may not reach every session; send each one a message on this Mac, and if that fails quit and reopen the Claude app first"
 }
 
 check() {

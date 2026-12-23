@@ -405,8 +405,8 @@ only sessions whose link was still on when it quit, eight at most (seen in Decem
 sessions could not reach the API either until the app restarted; why is not known.
 `claude-signin` posts one warning when a link gives up, about 30 to 45 minutes after
 it lost the server, with a reminder for the phone when its reminders are on; it says
-nothing more until a link has connected again, and marks the reminder done when the
-app starts again.
+nothing more until a link has connected again. The reminder stays until it is ticked
+off, or until a newer one replaces it.
 
 ### Sessions on several Macs
 
