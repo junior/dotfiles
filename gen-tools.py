@@ -193,6 +193,11 @@ OVERRIDES = {
                    "https://github.com/junior/kcx"),
     "vault":      ("HashiCorp Vault CLI: read and write secrets, log in, manage leases",
                    "https://developer.hashicorp.com/vault"),
+    # By hand because homebrew-core's formula of the same name is another program.
+    "kubelogin":  ("Azure's sign-in plugin for kubectl, for AKS clusters",
+                   "https://github.com/Azure/kubelogin"),
+    "gke-gcloud-auth-plugin": ("Google's sign-in plugin for kubectl, for GKE clusters",
+                               "https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl"),
     "docker-cli": ("The Docker command-line client on its own, without the engine",
                    "https://github.com/docker/cli"),
     "calico":     ("Kubernetes networking and network policy (CNI)",

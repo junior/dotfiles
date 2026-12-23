@@ -1,0 +1,36 @@
+{{- /* Where the Brewfile installs gcloud: not on an appliance or a lab node. */ -}}
+{{- $want := eq .machine "mac-personal" -}}
+{{- if hasKey . "roles" }}{{ if or (has "appliance" .roles) (has "docker-engine" .roles) }}{{ $want = false }}{{ end }}{{ end -}}
+{{- if $want -}}
+#!/usr/bin/env bash
+# Google Cloud components that the gcloud-cli cask does not bring.
+# tools-category: Cloud CLIs
+# tools-installs-array: COMPONENTS
+#
+# kubectl signs in to a GKE cluster through gke-gcloud-auth-plugin, and on a Mac
+# gcloud's own component manager is the way to get it. It lands next to gcloud, in
+# Homebrew's share/google-cloud-sdk/bin, where an upgrade of the cask keeps it. That
+# folder is not on PATH and need not be: gcloud writes the plugin's full path into
+# the kubeconfig.
+#
+# A plain run_ script, NOT run_onchange_, for the same reason as the cask pins: `up`
+# applies chezmoi BEFORE `brew bundle` installs gcloud, so on a new machine the next
+# apply must retry, and so must one after a failed download.
+# QUIET BY DESIGN: it prints only when it actually installs something.
+set -eu
+
+{{/* Each name goes through this machine's packages.toml (README, "Work overlay"). */ -}}
+COMPONENTS=({{ includeTemplate "package" (dict "names" "gke-gcloud-auth-plugin" "data" .) }})
+
+command -v brew >/dev/null 2>&1 || exit 0
+sdk="$(brew --prefix)/share/google-cloud-sdk/bin"
+[ -x "$sdk/gcloud" ] || exit 0    # not installed yet: a later apply retries
+
+# The guard is for a machine that skips the plugin: macOS's bash 3.2 calls an empty array unset.
+for c in ${COMPONENTS[@]+"${COMPONENTS[@]}"}; do
+  [ -x "$sdk/$c" ] && continue
+  echo ">>> gcloud: installing $c"
+  "$sdk/gcloud" components install "$c" --quiet >/dev/null 2>&1 ||
+    echo ">>> WARN: could not install $c; the next apply tries again"
+done
+{{- end -}}

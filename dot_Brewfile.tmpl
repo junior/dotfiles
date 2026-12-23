@@ -85,7 +85,7 @@ brew "tmux"
 #   * media and graphics (ffmpeg, imagemagick, ghostscript, librsvg) — nothing
 #     renders on a headless box, and on Intel these are the expensive source
 #     builds, 10 to 15 dependencies each.
-#   * cloud CLIs (aws, azure, aliyun, oci) — a lab node is deliberately given no
+#   * cloud CLIs (aws, azure, gcloud, aliyun, oci) — a lab node is deliberately given no
 #     credentials, so they would have nothing to authenticate with.
 #   * every GUI cask except the engine itself.
 # The Go-based tools still build from source on Intel, but at one dependency
@@ -94,6 +94,7 @@ brew "tmux"
 # --- Taps ---
 {{ if and (eq .chezmoi.arch "arm64") (not $lab) }}tap "docker/tap"{{ end }}     # Docker Sandboxes (sbx): only where the sbx cask is, the one place run_trust-taps.sh trusts it
 tap "junior/tap"
+{{ if not $lab }}tap "azure/kubelogin"{{ end }}   # Azure's own tap, for its kubelogin
 {{ if not $lab }}tap "hashicorp/tap"{{ end }}   # Vault left homebrew-core with its licence change; HashiCorp keeps this tap
 
 # --- Shell + completions ---
@@ -108,6 +109,8 @@ brew "zsh-syntax-highlighting"
 {{ if not $lab }}brew "aliyun-cli"{{ end }}
 {{ if not $lab }}brew "awscli"{{ end }}
 {{ if not $lab }}cask "azure-cli"{{ end }}   # a cask since homebrew-core moved it there: Microsoft's own build
+{{ if not $lab }}brew "azure/kubelogin/kubelogin"{{ end }}   # Azure's sign-in for AKS, its tap trusted in run_trust-taps.sh; homebrew-core's "kubelogin" is another program
+{{ if not $lab }}cask "gcloud-cli"{{ end }}   # Google's own build; `gcloud components update` updates it, not `up`; its GKE plugin: run_install-gcloud-components.sh
 {{ if not $lab }}brew "oci-cli"{{ end }}
 {{ if not $lab }}brew "junior/tap/s3tx"{{ end }}   # s3tx: files through a private S3 bucket, tx is its far end; its tap is trusted in run_trust-taps.sh
 {{ if not $lab }}brew "hashicorp/tap/vault"{{ end }}   # the Vault CLI; its tap is trusted in run_trust-taps.sh

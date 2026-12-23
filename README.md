@@ -89,6 +89,7 @@ so it cannot list something that is not actually installed.
 | `private_dot_ssh/private_config` | `~/.ssh/config` | WSL-only: overlay include + keepalives for stateful-firewall networks |
 | `run_onchange_install-apt-packages.sh.tmpl` | - | Declarative apt list (WSL) |
 | `run_onchange_install-krew-plugins.sh.tmpl` | - | Declarative kubectl/krew plugin list (mac and WSL; on linux-minimal only when asked for via `extras`; bootstraps krew on Linux, skips without git) |
+| `run_install-gcloud-components.sh.tmpl` | - | The gcloud component its cask does not bring: Google's sign-in plugin for GKE clusters (mac, where the Brewfile installs gcloud) |
 | `run_before_relocate-bigdisk.sh.tmpl` | - | linux-minimal: moves tool installs, caches and history to a bigger filesystem and links them back |
 | `run_after_install-mise.sh.tmpl` | - | linux-minimal: checksum-verified mise, then every declared tool and its bash completion, reconciled on every apply |
 | `run_after_setup-blesh.sh.tmpl` | - | linux-minimal: ble.sh, pinned and checksum-verified, for fish-style autosuggestions in bash; also splits `fzf --bash` into the files ble.sh's fzf integration reads |

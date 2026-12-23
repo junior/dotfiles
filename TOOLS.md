@@ -27,10 +27,13 @@ Homebrew from `dot_Brewfile.tmpl`; mise, from `dot_config/mise/config.toml.tmpl`
 | [aliyun-cli](https://github.com/aliyun/aliyun-cli) | Universal Command-Line Interface for Alibaba Cloud |
 | [awscli](https://aws.amazon.com/cli/) | Official Amazon AWS command-line interface |
 | [azure-cli](https://docs.microsoft.com/cli/azure/overview) | Microsoft Azure CLI 2.0 |
+| [kubelogin](https://github.com/Azure/kubelogin) | Azure's sign-in plugin for kubectl, for AKS clusters |
+| [gcloud-cli](https://cloud.google.com/cli/) | Set of tools to manage resources and applications hosted on Google Cloud |
 | [oci-cli](https://docs.cloud.oracle.com/iaas/Content/API/Concepts/cliconcepts.htm) | Oracle Cloud Infrastructure CLI |
 | [s3tx](https://github.com/junior/s3tx) | Move files through a private S3 bucket with short-lived presigned URLs |
 | [vault](https://developer.hashicorp.com/vault) | HashiCorp Vault CLI: read and write secrets, log in, manage leases |
 | [vercel](https://vercel.com/docs/cli) | Command-line interface for Vercel |
+| [gke-gcloud-auth-plugin](https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl) | Google's sign-in plugin for kubectl, for GKE clusters |
 
 ### Kubernetes / cloud-native
 
