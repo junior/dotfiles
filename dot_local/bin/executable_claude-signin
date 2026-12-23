@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# claude-signin: how old the Claude desktop app's sign-in is on this Mac, and a
-# warning hours before it runs out.
+# claude-signin: how old the Claude desktop app's sign-in is on this Mac, with a
+# warning hours before it runs out, and a warning when the app's Remote Control gives
+# up.
 #
 # The app mints the tokens of the Claude Code sessions it hosts from its own claude.ai
 # sign-in. Once that sign-in is too old the server refuses to renew it
@@ -9,20 +10,35 @@
 # back. The limit is not published; one sign-in measured here lasted 30 days less 5
 # minutes (2026-10-05 to 2026-11-04). Signing in again earlier starts a new period.
 #
-#   claude-signin                 the sign-in's age and when it is expected to lapse
+# Remote Control is what lets the phone reach those sessions. When a session's link
+# cannot reach the Remote Control server for about 30 minutes, it gives up for good
+# and nothing on the Mac tries again: the phone cannot reach that session until it
+# gets a message at the Mac. Restarting the app does not replace the message: at its
+# start the app reconnects only sessions whose link was still on when it quit, eight
+# at most (seen in December 2026). It can be needed first, though: on one of the two
+# nights this was seen, the sessions could not reach the API either until the app
+# restarted; why is not known.
+#
+#   claude-signin                 the sign-in's age and when it is expected to lapse,
+#                                 and Remote Control, when a link has given up since
+#                                 the app started
 #   claude-signin check           what the launchd job local.claude-signin runs every
 #                                 15 minutes: records a new sign-in, and posts a
 #                                 notification 24 h, 4 h and 1 h before the expected
-#                                 lapse, and as soon as the app logs the refusal.
-#                                 Silent otherwise.
-#   claude-signin reminders on    also add two reminders to Reminders, 24 h and 4 h
-#                                 before each expected lapse, so the phone gets them.
-#                                 Run it at the Mac: macOS asks once to let it control
-#                                 Reminders. `reminders off` stops adding them.
+#                                 lapse, and as soon as the app logs the refusal;
+#                                 and one when Remote Control gives up, with no
+#                                 more until a link has connected again. Silent
+#                                 otherwise.
+#   claude-signin reminders on    also add reminders to Reminders, so the phone gets
+#                                 them: two, 24 h and 4 h before each expected lapse,
+#                                 and one when Remote Control gives up, marked done
+#                                 when the app starts again. Run it at the Mac: macOS
+#                                 asks once to let it control Reminders. `reminders
+#                                 off` stops adding them.
 #
-# It reads the sign-in from the app's own log, ~/Library/Logs/Claude/main*.log, an
-# internal format an update may change: when it finds no sign-in it says so instead
-# of guessing. CLAUDE_SIGNIN_DAYS (default 30) is the assumed lifetime.
+# It reads the app's own log, ~/Library/Logs/Claude/main*.log, an internal format an
+# update may change: when it finds no sign-in it says so instead of guessing.
+# CLAUDE_SIGNIN_DAYS (default 30) is the assumed lifetime.
 set -u
 
 days=${CLAUDE_SIGNIN_DAYS:-30}
@@ -36,6 +52,12 @@ host=$(scutil --get LocalHostName 2>/dev/null || hostname -s)
 signin_re='\[nav\] Dropped [0-9]+ sign-in history entries'
 refused_re='session_stale_relogin'
 refused_not='clearing latched'
+# Remote Control giving up on a session's link because its server was out of reach (a
+# lapsed sign-in fails the links too, and has its own warning), a link connecting,
+# and the app starting.
+rc_gaveup_re='\[remote-control\] bridge_state: "failed".*could not reach the Remote Control server'
+rc_back_re='\[remote-control\] bridge_state: "connected"'
+started_re='\[updater\] (Auto-updates disabled by enterprise policy|App is installed, enabling initial check)'
 
 to_epoch() { date -j -f '%Y-%m-%d %H:%M:%S' "$1" +%s 2>/dev/null; }
 when() { date -r "$1" '+%a %b %e %H:%M' | tr -s ' '; }
@@ -63,6 +85,20 @@ newest() {
     [ "$e" -gt "$best" ] && best=$e
   done
   echo "$best"
+}
+
+# The oldest log line that matches $1 and is newer than epoch $2, in epoch seconds; 0
+# when there is none.
+first_after() {
+  local f line e
+  for f in "$logdir"/main4.log "$logdir"/main3.log "$logdir"/main2.log "$logdir"/main1.log "$logdir"/main.log; do
+    [ -r "$f" ] || continue
+    while IFS= read -r line; do
+      e=$(to_epoch "${line:0:19}") || continue
+      if [ "$e" -gt "$2" ]; then echo "$e"; return 0; fi
+    done < <(grep -E "$1" "$f" 2>/dev/null)
+  done
+  echo 0
 }
 
 # The sign-in this script recorded, or a newer one from the log.
@@ -108,8 +144,78 @@ end run
 EOF
 }
 
+# A reminder for the phone when Remote Control gives up ("add"), due two minutes on so
+# that it rings there once iCloud has carried it over. This Mac's earlier ones are
+# marked done first, and "back" only marks them done, when the app has started again.
+rc_remind() { # add EPOCH | back
+  [ -e "$state/reminders" ] || return 0
+  if [ -n "${CLAUDE_SIGNIN_NOTIFY:-}" ]; then "$CLAUDE_SIGNIN_NOTIFY" "reminder $1" "${2:-}"; return 0; fi
+  osascript - "$1" "$host" "$(when "${2:-$now}")" >/dev/null 2>&1 <<'EOF' || true
+on run argv
+  set tag to "Claude Remote Control on " & (item 2 of argv)
+  tell application "Reminders"
+    repeat with r in (every reminder whose name starts with tag and completed is false)
+      set completed of r to true
+    end repeat
+    if (item 1 of argv) is "add" then
+      set d to (current date) + 120
+      make new reminder with properties {name:tag & " gave up at " & (item 3 of argv), body:"The phone cannot reach some sessions on " & (item 2 of argv) & ". Send each one a message there; if that fails, quit and reopen the Claude app first.", due date:d, remind me date:d}
+    end if
+  end tell
+end run
+EOF
+}
+
+# The newest give-up; the app's last start; the newer of that and the last link to
+# connect; and the first give-up after each. The log names no session in these lines,
+# so a link that connects may be another session's: it ends the silence after a
+# warning, but not the reminder, which stays until the app starts again.
+rc_read() {
+  local connected
+  rc_gaveup=$(newest "$rc_gaveup_re")
+  rc_started=$(newest "$started_re")
+  connected=$(newest "$rc_back_re")
+  rc_back=$rc_started
+  [ "$connected" -gt "$rc_back" ] && rc_back=$connected
+  rc_first=0
+  [ "$rc_gaveup" -gt "$rc_back" ] && rc_first=$(first_after "$rc_gaveup_re" "$rc_back")
+  rc_since_start=0
+  [ "$rc_gaveup" -gt "$rc_started" ] && rc_since_start=$(first_after "$rc_gaveup_re" "$rc_started")
+  return 0
+}
+
+rc_check() {
+  local warned
+  rc_read
+  warned=$(cat "$state/rc-warned" 2>/dev/null || echo 0)
+  # The app has started again since the give-up: the reminder for it is done.
+  if [ "$warned" -gt 0 ] && [ "$rc_started" -gt "$warned" ]; then
+    rm -f "$state/rc-warned"
+    echo "$(date -r "$rc_started" '+%Y-%m-%d %H:%M') the app started again after Remote Control gave up" >> "$state/history"
+    rc_remind back
+    warned=0
+  fi
+  # A give-up after the last link to connect or the app's start, not warned about yet.
+  [ "$rc_first" -gt "$warned" ] || return 0
+  echo "$rc_first" > "$state/rc-warned"
+  echo "$(date -r "$rc_first" '+%Y-%m-%d %H:%M') Remote Control gave up" >> "$state/history"
+  notify "Remote Control gave up on $host" "Since $(when "$rc_first") the phone cannot reach some sessions on this Mac. Send each one a message here; if that fails, quit and reopen the Claude app first."
+  rc_remind add "$rc_first"
+}
+
+rc_status() {
+  rc_read
+  [ "$rc_since_start" -gt 0 ] || return 0
+  echo "Remote Control: a link gave up at $(when "$rc_since_start") and the app has not started since, so the phone may not reach every session; send each one a message on this Mac, and if that fails quit and reopen the Claude app first"
+}
+
 check() {
   mkdir -p "$state" || return 0
+  signin_check
+  rc_check
+}
+
+signin_check() {
   local known recorded deadline left refused t p
   recorded=$(cat "$state/signin" 2>/dev/null || echo 0)
   known=$(signin)
@@ -141,6 +247,11 @@ check() {
 }
 
 status() {
+  signin_status
+  rc_status
+}
+
+signin_status() {
   local known refused deadline
   known=$(signin)
   if [ "$known" -le 0 ]; then
@@ -166,7 +277,7 @@ reminders_on() {
   fi
   if reminders_set "$known"; then
     touch "$state/reminders"
-    echo "Reminders on: two for the lapse expected around $(when $((known + days * 86400)))."
+    echo "Reminders on: two for the lapse expected around $(when $((known + days * 86400))), and one whenever Remote Control gives up."
   else
     echo "claude-signin: Reminders refused; allow it in System Settings > Privacy & Security > Automation, then run this again" >&2
     return 1

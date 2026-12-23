@@ -3,7 +3,8 @@
 <!--
   ~/Library/LaunchAgents/local.claude-signin.plist - managed by chezmoi, on a Mac that
   runs the Claude desktop app. Every 15 minutes launchd runs `claude-signin check`,
-  which warns hours before the app's sign-in runs out (see ~/.local/bin/claude-signin).
+  which warns hours before the app's sign-in runs out, and when its Remote Control
+  gives up (see ~/.local/bin/claude-signin).
   run_after_load-claude-signin.sh loads it; launchd loads it at every login after that.
 -->
 <plist version="1.0">
