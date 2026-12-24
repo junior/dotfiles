@@ -265,6 +265,7 @@ mise from `dot_config/mise/config.toml.tmpl` (no Homebrew on this box), plus the
 | [kubectl](https://kubernetes.io/docs/reference/kubectl/) | Kubernetes command-line interface |
 | [kustomize](https://github.com/kubernetes-sigs/kustomize) | Template-free customization of Kubernetes YAML manifests |
 | [stern](https://github.com/stern/stern) | Tail multiple Kubernetes pods & their containers |
+| [syft](https://github.com/anchore/syft) | CLI for generating a Software Bill of Materials from container images |
 | [falcoctl](https://github.com/falcosecurity/falcoctl) | CLI tool for working with Falco and its ecosystem components |
 | [ingress2gateway](https://github.com/kubernetes-sigs/ingress2gateway) | Convert Kubernetes Ingress resources to Kubernetes Gateway API resources |
 | [kubeshark](https://kubeshark.com) | API Traffic Analyzer providing real-time visibility into Kubernetes network |
