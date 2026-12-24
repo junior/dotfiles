@@ -31,6 +31,16 @@ pipx.uvx = true
 # so the maintainer's own kcx spent the day after each release unresolvable as
 # "latest", and `up` warned "no latest version found". The maintainer's own tool is exempt.
 minimum_release_age_excludes = ["github:junior/kcx"]
+{{- if and (eq .machine "mac-personal") (not $appliance) (not $lab) }}
+
+[env]
+# betterstack (below) updates itself unless "a package manager or an administrator
+# installed it", says its help, and mise's copy did so, past the pin and its checksum.
+# The help names this switch to turn that off; mise hands it over through its shims and
+# to each shell that activates it. A number, not "1": gen-tools.py would list a quoted
+# value as a tool.
+BETTERSTACK_NO_AUTOUPDATE = 1
+{{- end }}
 
 [tools]
 # Categories below are the `# --- ... ---` headers; gen-tools.py reads them to
@@ -156,20 +166,22 @@ opentofu = "latest"
 {{- if not $lab }}
 {{- /* Better Stack's version, named once. Both checksums are from that release's own
        list, https://betterstack.sh/releases/VERSION/SHA256SUMS. */ -}}
-{{- $bs := "3.1.30" -}}
-{{- $bsArch := "x86_64" -}}{{- $bsSum := "bea2b238580628e7f83021ac702cf71750b60973b46a1ba02e14d6bee6ad7e7d" -}}
+{{- $bs := "3.1.31" -}}
+{{- $bsArch := "x86_64" -}}{{- $bsSum := "ec8d34ea7f2a66ea0e103aa38e1241fbe04c63d99bf00435970465a7ac2f70d3" -}}
 {{- if eq .chezmoi.arch "arm64" -}}
-{{-   $bsArch = "aarch64" -}}{{- $bsSum = "96762f3ba37285fc5d9ed4780f413b1e8c1833eea177d579a1ca4133c164665a" -}}
+{{-   $bsArch = "aarch64" -}}{{- $bsSum = "0b9e6227614c8c041c4f5f193acf4c959b22c4a899c2b34ca6067cdf4e3c1479" -}}
 {{- end }}
 
 # --- Cloud CLIs ---
 # Better Stack's own command: its cloud servers and Kubernetes, monitors and logs. A
 # kcx profile can call it to fetch a cluster there. Neither Homebrew nor mise's
 # registry has it, so this takes the archive its own installer takes and refuses it if
-# the checksum differs. `up` leaves a tool pinned to an address alone; betterstack says
-# when a newer version is out, and then the version and both checksums change in the
-# template, instead of `betterstack update`. Its sign-in stays out of the dotfiles: it
-# can create servers and hand out cluster admin keys. A lab node gets no cloud CLIs.
+# the checksum differs. `up` leaves a tool pinned to an address alone, and [env] above
+# is there to keep betterstack's own updater off. For a newer version, which
+# https://betterstack.sh/releases/latest.json names, the version and both checksums
+# change in the template; never `betterstack update`, which replaces the file in place.
+# Its sign-in stays out of the dotfiles: it can create servers and hand out cluster
+# admin keys. A lab node gets no cloud CLIs.
 "http:betterstack" = { version = "{{ $bs }}", url = "https://betterstack.sh/releases/{{ $bs }}/betterstack-{{ $bs }}-{{ $bsArch }}-apple-darwin.tar.gz", checksum = "sha256:{{ $bsSum }}" }
 {{- end }}
 {{- if or (eq .chezmoi.arch "amd64") $lab }}
