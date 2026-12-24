@@ -325,6 +325,11 @@ cask "perplexity"
 # independent of any Docker/Podman engine. Linux needs KVM; macOS does not.
 cask "docker/tap/sbx"
 cask "lm-studio"
+# Claude Duet's Mac app, a separate app from Claude Desktop (the cask claude); it needs
+# macOS 26.5. It updates itself and stays unpinned, as perplexity does: when `up`'s
+# `brew upgrade` moves it, Homebrew quits a running Duet and opens it again. It hosts
+# no Claude Code sessions, so that stops nothing.
+cask "claude-duet"
 {{- end }}
 
 # --- Casks: fonts ---
