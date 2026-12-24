@@ -198,6 +198,8 @@ OVERRIDES = {
                    "https://github.com/Azure/kubelogin"),
     "gke-gcloud-auth-plugin": ("Google's sign-in plugin for kubectl, for GKE clusters",
                                "https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl"),
+    "betterstack": ("Better Stack's command: its cloud servers and Kubernetes, monitors and logs",
+                    "https://betterstack.com/docs/cli/"),
     "docker-cli": ("The Docker command-line client on its own, without the engine",
                    "https://github.com/docker/cli"),
     "calico":     ("Kubernetes networking and network policy (CNI)",

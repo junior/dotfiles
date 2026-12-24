@@ -7,7 +7,7 @@ Descriptions come from Homebrew's package metadata.
 
 ## mac-personal
 
-Homebrew from `dot_Brewfile.tmpl`; mise, from `dot_config/mise/config.toml.tmpl`, for node, python, terraform, opentofu, regctl, k10s and fantasticon; and anything the `run_` installer scripts put on this machine.
+Homebrew from `dot_Brewfile.tmpl`; mise, from `dot_config/mise/config.toml.tmpl`, for node, python, terraform, opentofu, regctl, k10s, fantasticon and betterstack; and anything the `run_` installer scripts put on this machine.
 
 ### Shell + completions
 
@@ -33,6 +33,7 @@ Homebrew from `dot_Brewfile.tmpl`; mise, from `dot_config/mise/config.toml.tmpl`
 | [s3tx](https://github.com/junior/s3tx) | Move files through a private S3 bucket with short-lived presigned URLs |
 | [vault](https://developer.hashicorp.com/vault) | HashiCorp Vault CLI: read and write secrets, log in, manage leases |
 | [vercel](https://vercel.com/docs/cli) | Command-line interface for Vercel |
+| [betterstack](https://betterstack.com/docs/cli/) | Better Stack's command: its cloud servers and Kubernetes, monitors and logs |
 | [gke-gcloud-auth-plugin](https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl) | Google's sign-in plugin for kubectl, for GKE clusters |
 
 ### Kubernetes / cloud-native

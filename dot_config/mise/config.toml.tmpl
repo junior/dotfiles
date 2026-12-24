@@ -152,6 +152,25 @@ opentofu = "latest"
 
 # Java/JDK lives here when needed (uncomment + adjust version):
 # java = "temurin-21"
+{{- if not $lab }}
+{{- /* Better Stack's version, named once. Both checksums are from that release's own
+       list, https://betterstack.sh/releases/VERSION/SHA256SUMS. */ -}}
+{{- $bs := "3.1.30" -}}
+{{- $bsArch := "x86_64" -}}{{- $bsSum := "bea2b238580628e7f83021ac702cf71750b60973b46a1ba02e14d6bee6ad7e7d" -}}
+{{- if eq .chezmoi.arch "arm64" -}}
+{{-   $bsArch = "aarch64" -}}{{- $bsSum = "96762f3ba37285fc5d9ed4780f413b1e8c1833eea177d579a1ca4133c164665a" -}}
+{{- end }}
+
+# --- Cloud CLIs ---
+# Better Stack's own command: its cloud servers and Kubernetes, monitors and logs. A
+# kcx profile can call it to fetch a cluster there. Neither Homebrew nor mise's
+# registry has it, so this takes the archive its own installer takes and refuses it if
+# the checksum differs. `up` leaves a tool pinned to an address alone; betterstack says
+# when a newer version is out, and then the version and both checksums change in the
+# template, instead of `betterstack update`. Its sign-in stays out of the dotfiles: it
+# can create servers and hand out cluster admin keys. A lab node gets no cloud CLIs.
+"http:betterstack" = { version = "{{ $bs }}", url = "https://betterstack.sh/releases/{{ $bs }}/betterstack-{{ $bs }}-{{ $bsArch }}-apple-darwin.tar.gz", checksum = "sha256:{{ $bsSum }}" }
+{{- end }}
 {{- if or (eq .chezmoi.arch "amd64") $lab }}
 
 # INTEL MACS AND LAB NODES. A lab node (role docker-engine) is a server, and on
