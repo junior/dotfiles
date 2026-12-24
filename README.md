@@ -71,6 +71,7 @@ so it cannot list something that is not actually installed.
 | `dot_config/bash/bc-compat.bash.tmpl` | shim | Stand-ins for the bash-completion helpers kubectl/helm completions expect |
 | `dot_p10k.zsh` | `~/.p10k.zsh` | Powerlevel10k prompt (plain file) |
 | `dot_Brewfile.tmpl` | `~/.Brewfile` | The Mac's entire toolchain, `brew bundle`-able; a machine's own `~/.Brewfile.local` is added at its end |
+| `private_dot_homebrew/brew.env` | `~/.homebrew/brew.env` | mac, with the role `session-host`, `docker-engine` or `appliance`: `brew update` stays on Homebrew's releases, also after a developer command (see [Machine roles](#machine-roles)) |
 | `dot_config/mise/config.toml.tmpl` | mise config | Languages everywhere; the full CLI toolchain on WSL |
 | `.chezmoitemplates/packages*` | - | A machine's own package changes, `~/.config/dotfiles/packages.toml`, applied to the Brewfile, the mise config, the installers and `up` (see [Work overlay](#work-overlay-keeping-employer-specific-bits-private)) |
 | `examples/overlay/` | - | A complete sample overlay, with placeholders, to copy into a private repository of your own; never applied |
@@ -279,6 +280,15 @@ installed: chezmoi leaves a file it stops managing, and `brew bundle` never
 uninstalls. `claude-signin` is the exception, its launchd job being the one
 thing that would go on running: `run_after_unload-claude-signin.sh` unloads the
 job and removes the script and its plist.
+
+`session-host`, `docker-engine` and `appliance` also keep Homebrew on its releases.
+One developer command, `brew cat` included, switches Homebrew's developer mode on,
+and from then on `brew update` follows its main branch. `HOMEBREW_UPDATE_TO_TAG=1` in
+`~/.homebrew/brew.env` makes `brew update` take the newest release anyway, and go back
+to it from main. A Mac with none of the three roles is left alone, so it can follow
+main (`brew developer on`). A machine's own Homebrew settings go in
+`$(brew --prefix)/etc/homebrew/brew.env`, which Homebrew reads as well; an apply
+replaces a `~/.homebrew/brew.env` of your own, so move its lines there first.
 
 ### A lab node's tools: boring wins
 

@@ -89,6 +89,13 @@ Library
 # anywhere else.
 .local/bin/cask-update
 {{- end }}
+{{ if or (ne .machine "mac-personal") (not (or (has "session-host" $roles) (has "docker-engine" $roles) (has "appliance" $roles))) -}}
+# ~/.homebrew/brew.env keeps Homebrew on its releases on the Macs others rely on: a
+# session host, a lab node, an appliance. Any other Mac is left alone, so that it can
+# follow Homebrew's main (`brew developer on`). Ignore the DIRECTORY, not only the
+# file: Homebrew keeps its own trust.json there, and the folder's mode is its business.
+.homebrew
+{{- end }}
 {{ $owner := false }}{{ if and (eq .machine "mac-personal") (has "secrets" $roles) (not (has "docker-engine" $roles)) (not (has "appliance" $roles)) }}{{ if hasKey . "signingkey" }}{{ if .signingkey }}{{ $logbook := stat (joinPath .chezmoi.homeDir "vaults" "logbook") }}{{ if $logbook }}{{ if $logbook.isDir }}{{ $owner = true }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}
 {{ if not $owner -}}
 # ~/Developer's layout (its AGENTS.md and CLAUDE.md, the GitHub/ folders and tmp/) is
