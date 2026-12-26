@@ -13,6 +13,12 @@ in front of every heavy command, and run it in the background:
 - Two such runs go at once on the whole Mac; the rest wait, in order of arrival. Each of
   yours counts. Told to run slow parts at the same time, give each heavy part its own
   `heavy`; inside one turn, heavy parts go one after the other.
+- `heavy --alone` takes both turns, so that no other heavy run goes beside it. Whoever
+  comes later waits until it has ended: a few a day, ten minutes at most, and only for a
+  run that a second one beside it would spoil (it measures time, or needs most of the
+  Mac's cores or of Docker's memory), not for one that is just long or important:
+  `heavy --alone -n timing timeout 600 ./timing.sh`. Inside it, two heavy parts at the
+  same time are the most.
 - What a command leaves running, such as a cluster, does not count: create it, test it
   and delete it in one script where you can.
 - Cut a run of more than 15 minutes into parts, so that others get a turn in between.
