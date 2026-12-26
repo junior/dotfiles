@@ -5,10 +5,13 @@
 #
 # The app mints the tokens of the Claude Code sessions it hosts from its own claude.ai
 # sign-in. Once that sign-in is too old the server refuses to renew it
-# (session_stale_relogin), each session fails at its next token renewal with a 401,
-# on the phone too, and only signing in again in the app, on this Mac, brings them
-# back. The limit is not published; one sign-in measured here lasted 30 days less 5
-# minutes (2026-10-05 to 2026-11-04). Signing in again earlier starts a new period.
+# (session_stale_relogin). The sessions can go on for some days with a token the app
+# still holds; when that ends too, each fails with a 401, on the phone as well, and
+# only signing in again in the app, on this Mac, brings them back. The limits are not
+# published. Measured here: one sign-in lasted 30 days less 5 minutes (2026-10-05 to
+# 2026-11-04); the next was refused after 23 days, and no session had stopped when the
+# user signed in again on day 25 (2026-12-26). Signing in again early starts a new
+# period.
 #
 # Remote Control is what lets the phone reach those sessions. When a session's link
 # cannot reach the Remote Control server for about 30 minutes, it gives up for good
@@ -25,7 +28,8 @@
 #   claude-signin check           what the launchd job local.claude-signin runs every
 #                                 15 minutes: records a new sign-in, and posts a
 #                                 notification 24 h, 4 h and 1 h before the expected
-#                                 lapse, and as soon as the app logs the refusal;
+#                                 lapse, one when the server first refuses to renew
+#                                 it, and one when it has lapsed;
 #                                 and one when Remote Control gives up, with no
 #                                 more until a link has connected again. Silent
 #                                 otherwise.
@@ -46,12 +50,16 @@ logdir=${CLAUDE_SIGNIN_LOGDIR:-$HOME/Library/Logs/Claude}
 state=${XDG_STATE_HOME:-$HOME/.local/state}/claude-signin
 now=${CLAUDE_SIGNIN_NOW:-$(date +%s)}
 host=$(scutil --get LocalHostName 2>/dev/null || hostname -s)
-# A sign-in, and a refusal to renew one. The app logs "clearing latched
-# session_stale_relogin failures" when a new sign-in ends a refusal, so that line is
-# left out of the refusals.
-signin_re='\[nav\] Dropped [0-9]+ sign-in history entries'
-refused_re='session_stale_relogin'
-refused_not='clearing latched'
+# A sign-in: the app's window has left its sign-in pages (the first form is an older
+# version's, last seen on 2026-11-30). A change of the session key alone is not one: the
+# app can get a new key with nobody signing in.
+signin_re='\[nav\] Dropped [0-9]+ sign-in history entries|\[signin\] window [0-9]+ left the sign in pages'
+# The server refusing to renew the sign-in, which the sessions can outlive for days. The
+# app also logs "clearing latched", "dropped the stored" and "restored the stored
+# session_stale_relogin failures", its own bookkeeping, which these forms leave out.
+refused_re='\(session_stale_relogin\)|on latched session_stale_relogin'
+# The lapse itself: a session's token could not be renewed, or a session not started.
+lapsed_re='Code-tab token renewal \([^)]*\) failed: session_stale_relogin|Code-tab credential has expired and needs a fresh sign-in; refusing|Cannot start session [^ ]+: oauth session_stale_relogin'
 # Remote Control giving up on a session's link because its server was out of reach (a
 # lapsed sign-in fails the links too, and has its own warning), a link connecting,
 # and the app starting.
@@ -69,17 +77,13 @@ span() { # seconds -> "3 d 4 h", "4 h 10 min" or "10 min"
   else echo "$((s / 60)) min"; fi
 }
 
-# The newest log line that matches $1 and not $2, in epoch seconds; 0 when there is
-# none. The app rotates main.log into main1.log to main4.log, about four weeks in all.
+# The newest log line that matches $1, in epoch seconds; 0 when there is none. The app
+# rotates main.log into main1.log to main4.log, about three weeks in all.
 newest() {
   local f line e best=0
   for f in "$logdir"/main4.log "$logdir"/main3.log "$logdir"/main2.log "$logdir"/main1.log "$logdir"/main.log; do
     [ -r "$f" ] || continue
-    if [ -n "${2:-}" ]; then
-      line=$(grep -E "$1" "$f" 2>/dev/null | grep -v -E "$2" | tail -n 1)
-    else
-      line=$(grep -E "$1" "$f" 2>/dev/null | tail -n 1)
-    fi
+    line=$(grep -E "$1" "$f" 2>/dev/null | tail -n 1)
     [ -n "$line" ] || continue
     e=$(to_epoch "${line:0:19}") || continue
     [ "$e" -gt "$best" ] && best=$e
@@ -214,7 +218,7 @@ check() {
 }
 
 signin_check() {
-  local known recorded deadline left refused t p
+  local known recorded deadline left refused lapsed t p
   recorded=$(cat "$state/signin" 2>/dev/null || echo 0)
   known=$(signin)
   if [ "$known" -gt "$recorded" ]; then
@@ -224,16 +228,23 @@ signin_check() {
     [ -e "$state/reminders" ] && reminders_set "$known"
   fi
   [ "$known" -gt 0 ] || return 0
-  refused=$(newest "$refused_re" "$refused_not")
-  if [ "$refused" -gt "$known" ]; then
-    grep -qx "refused:$refused" "$state/warned" 2>/dev/null && return 0
-    notify "Claude sign-in lapsed on $host" "The app can no longer renew its sign-in, so the sessions it hosts stop. Sign in again in the Claude app on this Mac."
-    echo "refused:$refused" >> "$state/warned"
-    echo "$(date -r "$refused" '+%Y-%m-%d %H:%M') refused, $(span $((refused - known))) after the sign-in" >> "$state/history"
-    return 0
-  fi
   deadline=$((known + days * 86400))
   left=$((deadline - now))
+  # Each is said once for a sign-in: the app repeats these lines at every attempt.
+  lapsed=$(first_after "$lapsed_re" "$known")
+  if [ "$lapsed" -gt 0 ]; then
+    grep -qx "lapsed:$known" "$state/warned" 2>/dev/null && return 0
+    notify "Claude sign-in lapsed on $host" "The sessions the app hosts can no longer renew their tokens, so they stop. Sign in again in the Claude app on this Mac."
+    echo "lapsed:$known" >> "$state/warned"
+    echo "$(date -r "$lapsed" '+%Y-%m-%d %H:%M') lapsed, $(span $((lapsed - known))) after the sign-in" >> "$state/history"
+    return 0
+  fi
+  refused=$(first_after "$refused_re" "$known")
+  if [ "$refused" -gt 0 ] && ! grep -qx "refused:$known" "$state/warned" 2>/dev/null; then
+    notify "Claude sign-in on $host is no longer renewed" "The sessions go on with a token the app still holds, until about $(when "$deadline"). Sign in again in the Claude app on this Mac before then."
+    echo "refused:$known" >> "$state/warned"
+    echo "$(date -r "$refused" '+%Y-%m-%d %H:%M') refused, $(span $((refused - known))) after the sign-in" >> "$state/history"
+  fi
   for t in 86400 14400 3600; do
     [ "$left" -le "$t" ] || continue
     grep -qx "$deadline:$t" "$state/warned" 2>/dev/null && continue
@@ -250,18 +261,23 @@ status() {
 }
 
 signin_status() {
-  local known refused deadline
+  local known refused lapsed deadline
   known=$(signin)
   if [ "$known" -le 0 ]; then
-    echo "Claude sign-in: none found in the app's log, which reaches back about four weeks"
+    echo "Claude sign-in: none found in the app's log, which reaches back about three weeks"
     return 0
   fi
-  refused=$(newest "$refused_re" "$refused_not")
-  if [ "$refused" -gt "$known" ]; then
-    echo "Claude sign-in: LAPSED at $(when "$refused"); sign in again in the Claude app on this Mac"
+  lapsed=$(first_after "$lapsed_re" "$known")
+  if [ "$lapsed" -gt 0 ]; then
+    echo "Claude sign-in: LAPSED at $(when "$lapsed"); sign in again in the Claude app on this Mac"
     return 0
   fi
   deadline=$((known + days * 86400))
+  refused=$(first_after "$refused_re" "$known")
+  if [ "$refused" -gt 0 ]; then
+    echo "Claude sign-in: $(span $((now - known))) old (since $(when "$known")); no longer renewed since $(when "$refused"); the sessions run on a token the app still holds, expected to last until about $(when "$deadline"); sign in again in the Claude app on this Mac"
+    return 0
+  fi
   echo "Claude sign-in: $(span $((now - known))) old (since $(when "$known")); expected to lapse around $(when "$deadline"), in $(span $((deadline - now)))"
 }
 

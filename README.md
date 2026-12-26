@@ -81,7 +81,7 @@ so it cannot list something that is not actually installed.
 | `dot_local/bin/executable_tx` | `~/.local/bin/tx` | curl-only S3 file-transfer client (pairs with [s3tx](https://github.com/junior/s3tx)) |
 | `dot_local/bin/executable_cask-update` | `~/.local/bin/cask-update` | mac: updates a pinned cask's app by hand, after a yes: quits it, unpins, upgrades, pins again, reopens it; `--check`, which `up` runs, names the apps behind their cask by the app's own version. `cask-update claude` is how the Claude desktop app is updated, its own updater being blocked |
 | `dot_config/claude-desktop/block-auto-updates.mobileconfig` | `~/.config/claude-desktop/` | mac: the configuration profile that blocks the Claude desktop app's own updater; installed once, by hand |
-| `dot_local/bin/executable_claude-signin` | `~/.local/bin/claude-signin` | mac, where the Claude desktop app runs: the age of the app's sign-in and when it is expected to lapse (`up` prints it); `check`, which the job below runs, warns 24 h, 4 h and 1 h before and when the app logs the refusal, and once when the app's Remote Control gives up on a session, again only after a link has connected; `reminders on` adds the warnings to Reminders, for the phone |
+| `dot_local/bin/executable_claude-signin` | `~/.local/bin/claude-signin` | mac, where the Claude desktop app runs: the age of the app's sign-in and when it is expected to lapse (`up` prints it); `check`, which the job below runs, warns 24 h, 4 h and 1 h before, once when the server first refuses to renew it and once at the lapse, and once when the app's Remote Control gives up on a session, again only after a link has connected; `reminders on` adds the warnings to Reminders, for the phone |
 | `private_Library/LaunchAgents/local.claude-signin.plist.tmpl` | `~/Library/LaunchAgents/local.claude-signin.plist` | mac, where the Claude desktop app runs: the launchd job that runs `claude-signin check` every 15 minutes |
 | `dot_local/bin/executable_peer-watch` | `~/.local/bin/peer-watch` | mac, where the Claude desktop app runs: whether each machine listed in `~/.config/peer-watch/hosts` answers; `check`, which the job below runs, posts a notification when one has been quiet for 5 minutes and when it is back; `reminders on` adds reminders, for the phone ([Watching the other Macs](#watching-the-other-macs-peer-watch)) |
 | `private_Library/LaunchAgents/local.peer-watch.plist.tmpl` | `~/Library/LaunchAgents/local.peer-watch.plist` | mac, where the Claude desktop app runs: the launchd job that runs `peer-watch check` every minute, loaded only while the list names a machine |
@@ -402,11 +402,13 @@ its folder from a Mac that still has them, and unloads a job still running.
 The app's own sign-in lapses after about 30 days (one measured: 30 days less 5
 minutes), and it takes every session the app hosts with it: each fails at its next
 token renewal, with a 401 on the phone too, until someone signs in again in the app
-at that Mac. The app says nothing before; `claude-signin` does. Its launchd job posts
-a notification 24 h, 4 h and 1 h before the expected lapse, and as soon as the app
-logs the refusal, and `claude-signin reminders on`, run once at the Mac, adds the
-warnings to Reminders so that they reach the phone. Signing in again early starts a
-new period.
+at that Mac. The server can refuse to renew it days earlier (the next one: after 23
+days); the sessions then go on with a token the app still holds. The app says little
+before; `claude-signin` does. Its launchd job posts a notification 24 h, 4 h and 1 h
+before the expected lapse, one when the server first refuses, and one at the lapse, and
+`claude-signin reminders on`, run once at the Mac, adds two of them, 24 h and 4 h
+before, to Reminders so that they reach the phone. Signing in again early starts a new
+period.
 
 Remote Control can also stop on its own. When a session's link cannot reach the
 Remote Control server for about 30 minutes, it gives up for good, and the app does
