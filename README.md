@@ -85,6 +85,7 @@ so it cannot list something that is not actually installed.
 | `private_Library/LaunchAgents/local.claude-signin.plist.tmpl` | `~/Library/LaunchAgents/local.claude-signin.plist` | mac, where the Claude desktop app runs: the launchd job that runs `claude-signin check` every 15 minutes |
 | `dot_local/bin/executable_peer-watch` | `~/.local/bin/peer-watch` | mac, where the Claude desktop app runs: whether each machine listed in `~/.config/peer-watch/hosts` answers; `check`, which the job below runs, posts a notification when one has been quiet for 5 minutes and when it is back; `reminders on` adds reminders, for the phone ([Watching the other Macs](#watching-the-other-macs-peer-watch)) |
 | `private_Library/LaunchAgents/local.peer-watch.plist.tmpl` | `~/Library/LaunchAgents/local.peer-watch.plist` | mac, where the Claude desktop app runs: the launchd job that runs `peer-watch check` every minute, loaded only while the list names a machine |
+| `dot_local/bin/executable_heavy` | `~/.local/bin/heavy` | mac, where the Claude desktop app runs: runs a command that loads the Mac, at most two at once, the rest waiting in order of arrival; `--status` shows them |
 | `dot_local/bin/executable_vaults` | `~/.local/bin/vaults` | one status line per Obsidian vault (changes, commits to push or pull, last commit) and `vaults pull` for all of them; POSIX sh, not on linux-minimal |
 | `dot_zshenv.tmpl` | `~/.zshenv` | mac: `KUBECONFIG`, `GOPATH` under `~/.local/share/go`, and `~/.local/bin` and Go's bin for every zsh, coding agents' and ssh commands' included; on a `docker-engine` or `appliance` machine also the Homebrew PATH that ssh commands need |
 | `private_dot_ssh/private_config` | `~/.ssh/config` | WSL-only: overlay include + keepalives for stateful-firewall networks |
@@ -418,6 +419,22 @@ sessions could not reach the API either until the app restarted; why is not know
 it lost the server, with a reminder for the phone when its reminders are on; it says
 nothing more until a link has connected again. The reminder stays until it is ticked
 off, or until a newer one replaces it.
+
+Several sessions share the Mac, and none knows what the others have running. When
+their test runs pile up, the Mac can run out of ports or stall, and one froze and
+restarted in the middle of such a pile (December 2026; that the runs were the cause is
+likely, not proven). `heavy COMMAND` lets two such runs go at once and keeps the rest
+waiting, in order of arrival, for up to two hours; `heavy --status` shows them all. When
+its turn comes it turns into the command, so the output, the exit code and the signals
+are the command's own, and the turn ends with it, even after a hard kill. How many go
+at once is the `turns=` line in the script.
+
+`heavy` counts only what is started through it, so the sessions have to be told.
+[Developer/CLAUDE.md](Developer/CLAUDE.md) does that on the maintainer's Macs. The rule
+is there, and not in the AGENTS.md beside it, because a session started in a folder
+below is given only the CLAUDE.md: its `@AGENTS.md` leaves the session's own folder, and
+Claude Code follows such an import only after an approval. It asks for that in a
+terminal; the desktop app did not ask (seen in December 2026).
 
 ### Sessions on several Macs
 

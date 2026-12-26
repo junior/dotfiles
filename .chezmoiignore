@@ -77,9 +77,11 @@ ensure-ssh-include.sh
 # the profile that blocks its own updater, and the watch on its sign-in, have nothing
 # to do anywhere else. ~/Library stays out of chezmoi's hands entirely there, so its
 # mode (0700 on a Mac) is never touched. peer-watch goes with them: it watches the
-# other machines from a Mac someone reads the notifications of.
+# other machines from a Mac someone reads the notifications of. So does heavy, with
+# which the app's sessions take turns at loading the Mac.
 .config/claude-desktop
 .local/bin/claude-signin
+.local/bin/heavy
 .local/bin/peer-watch
 Library
 {{- end }}

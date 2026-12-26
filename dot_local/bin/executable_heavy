@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# heavy: runs a command that loads this Mac, while at most two such runs go at once.
+# Several chats (Claude Code sessions) share one Mac, and when their test runs pile up
+# it can run out of ports, stall, or freeze and restart.
+#
+#   heavy [-n NAME] [-w MINUTES] COMMAND [ARG...]
+#                 waits for a turn, in order of arrival, then turns into COMMAND: its
+#                 output, its exit code, and stopping it stops the command. NAME tells
+#                 the others what the run is (default: the folder's name). After
+#                 MINUTES without a turn (default 120) it gives up with exit code 75,
+#                 and nothing was run.
+#   heavy --status
+#                 what has the two turns, since when, and what waits
+#
+# It covers one command. A line with &&, ; or | goes into a script or, quoted, after
+# `heavy bash -c`; variables and cd go in front of heavy. A time limit goes after it, or
+# the waiting eats it: `heavy timeout 300 ./test.sh`. A `heavy` inside a heavy run has
+# its turn already and starts at once.
+#
+# A turn is the lock on a file in ~/.local/state/heavy, in the account's own home even
+# when HOME names another, so that a run in a throwaway home counts too. macOS's
+# caffeinate holds it until the command's own process ends, in whatever way, and keeps
+# the Mac awake that long. What the command leaves running does not count, nor does a
+# run started without heavy.
+set -u
+
+eval "home=~$(id -un)"
+state=${HEAVY_STATE:-$home/.local/state/heavy} # HEAVY_STATE is for tests
+turns=("$state/turn-1" "$state/turn-2")
+name=${PWD##*/}
+minutes=120
+
+usage() { awk 'NR>1 && !/^#/{exit} NR>1{sub(/^# ?/,""); print}' "$0"; }
+fail() { echo "heavy: $1" >&2; exit "$2"; }
+
+prepare() {
+  if ! { mkdir -p "$state" && touch "${turns[@]}"; }; then
+    fail "cannot write in $state, nothing was run" 73
+  fi
+}
+
+# Lock this file on descriptor 9, for as long as that stays open. Code 75: another run
+# has it.
+lock() { exec 9<"$1" && /usr/bin/lockf -s -t 0 9; }
+held() { (lock "$1") 2>/dev/null; [ $? -eq 75 ]; }
+
+note() {
+  local chat=${CLAUDE_CODE_SESSION_ID:-}
+  echo "$name, since $(date '+%a %H:%M')${chat:+ (chat ${chat%%-*})}"
+}
+
+status() {
+  local file
+  for file in "${turns[@]}"; do
+    if held "$file"; then echo "running: $(sed 1d "$file")"; else echo "free"; fi
+  done
+  for file in "$state"/wait-*; do
+    if held "$file"; then echo "waiting: $(cat "$file")"; fi
+  done
+}
+
+# Take a free turn, unless someone who came earlier still waits. A ticket that nobody
+# holds is from a run that was stopped while it waited.
+take() {
+  local file
+  for file in "$state"/wait-*; do
+    [ "$file" != "$ticket" ] || break
+    if held "$file"; then return 1; fi
+    rm -f "$file"
+  done
+  for turn in "${turns[@]}"; do
+    lock "$turn"
+    case $? in
+      0) return 0 ;;
+      75) ;;
+      *) fail "cannot lock $turn, nothing was run" 73 ;;
+    esac
+  done
+  exec 9<&-
+  return 1
+}
+
+while :; do
+  case ${1-} in
+    -n | -w)
+      [ $# -ge 2 ] || fail "$1 needs a value" 64
+      if [ "$1" = -n ]; then name=$2; else minutes=$2; fi
+      shift 2
+      ;;
+    --status) prepare; status; exit ;;
+    -h | --help) usage; exit ;;
+    --) shift; break ;;
+    -*) fail "unknown option $1 (heavy --help)" 64 ;;
+    *) break ;;
+  esac
+done
+[ $# -gt 0 ] || { usage >&2; exit 64; }
+case $minutes in '' | *[!0-9]*) fail "-w takes whole minutes, not '$minutes'" 64 ;; esac
+[ "$1" != cd ] || fail "cd goes in front of heavy, or into a script" 64
+type -P -- "$1" >/dev/null || fail "$1: not found, or not executable" 127
+minutes=$((10#$minutes))
+name=$(printf %s "$name" | tr -d '[:cntrl:]' | cut -c 1-60)
+prepare
+
+# Part of a run that has a turn: go.
+if [ -n "${HEAVY_TURN-}" ]; then
+  for turn in "${turns[@]}"; do
+    if [ "$(sed -n 1p "$turn")" = "$HEAVY_TURN" ] && held "$turn"; then exec -- "$@"; fi
+  done
+fi
+
+# A ticket: its name gives the order, its lock says that the run still waits.
+ticket=$state/wait-$(date +%s)-$(printf %05d $$)
+if ! { exec 8>"$state/new-$$" && /usr/bin/lockf -s -t 0 8 && note >&8 && mv "$state/new-$$" "$ticket"; }; then
+  fail "cannot write in $state, nothing was run" 73
+fi
+SECONDS=0
+tries=0
+until take; do
+  # In the first second it may only be another run that is just starting.
+  tries=$((tries + 1))
+  if [ "$tries" -lt 10 ]; then sleep 0.1; continue; fi
+  if [ "$SECONDS" -ge $((minutes * 60)) ]; then
+    rm -f "$ticket"
+    status >&2
+    fail "no turn within $minutes min, nothing was run" 75
+  fi
+  if [ "$tries" -eq 10 ]; then
+    echo "heavy: waiting for a turn" >&2
+    status >&2
+  fi
+  sleep 1
+done
+[ "$tries" -lt 10 ] || echo "heavy: my turn, after $((SECONDS / 60)) min" >&2
+rm -f "$ticket"
+exec 8>&-
+
+# caffeinate keeps the turn, out of reach of a signal sent to the whole group. Then this
+# process turns into the command.
+HEAVY_TURN=$$-$(date +%s)
+export HEAVY_TURN
+{ echo "$HEAVY_TURN"; note; } >"$turn"
+(trap '' HUP INT TERM; /usr/bin/caffeinate -w $$ </dev/null >/dev/null 2>&1 &)
+exec 9<&-
+held "$turn" || fail "could not keep the turn, nothing was run" 71
+exec -- "$@"
