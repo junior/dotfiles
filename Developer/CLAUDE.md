@@ -26,6 +26,9 @@ in front of every heavy command, and run it in the background:
 - `heavy` covers one command. A line with `&&`, `;` or `|` goes into a script or,
   quoted, after `heavy bash -c`; variables and `cd` go in front of `heavy`; a time limit
   goes after it, or the waiting eats it: `heavy timeout 600 ./run-tests.sh`.
+- A heavy run cannot start a program, "Resource temporarily unavailable": one of these
+  runs, maybe yours, starts processes without end and has reached the limit that `heavy`
+  sets. Stop it if it is yours; if not, tell the user.
 - Exit code 75: no turn came free for two hours, and nothing was run. `heavy --status`
   shows what has the turns; tell the user. Never run it without `heavy` instead, and
   never stop another chat's run.

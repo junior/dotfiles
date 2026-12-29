@@ -22,6 +22,11 @@
 # its turn already and starts at once; --alone is refused there, unless the whole run is
 # alone.
 #
+# A command that starts processes without end does not get them all. After a quarter of
+# those that were free when it began, the next is refused: "Resource temporarily
+# unavailable". Someone still has to stop it, but the rest of the Mac goes on. Another
+# heavy run can be refused with it, because its limit is much the same.
+#
 # A turn is the lock on a file in ~/.local/state/heavy, in the account's own home even
 # when HOME names another, so that a run in a throwaway home counts too. macOS's
 # caffeinate holds it until the command's own process ends, in whatever way, and keeps
@@ -131,6 +136,20 @@ let_go() {
   for ((i = 0; i < need; i++)); do eval "exec $((8 - i))<&-"; done
 }
 
+# macOS lets one account have so many processes. Once they are gone nothing starts any
+# more, in no chat and no terminal. So the command gets a limit: what runs now, and a
+# quarter of what is left. All processes of the account count for it, but only the
+# command and what it starts are bound by it. With half, starting a program elsewhere
+# took three seconds while 5000 shells came up, on a Mac with 30 processors.
+bound() {
+  local all now most
+  all=$(/usr/sbin/sysctl -n kern.maxprocperuid)
+  now=$(ps -xU "$UID" -o pid= 2>/dev/null | wc -l)
+  [ "${now:-0}" -gt 0 ] && [ "${all:-0}" -gt "$now" ] || return 0
+  most=$((now + (all - now) / 4))
+  [ "$(ulimit -Su)" -le "$most" ] 2>/dev/null || ulimit -Su "$most" 2>/dev/null
+}
+
 while :; do
   case ${1-} in
     -n | -w)
@@ -206,4 +225,5 @@ let_go
 for turn in "${mine[@]}"; do
   held "$turn" || fail "could not keep the turn, nothing was run" 71
 done
+bound
 exec -- "$@"

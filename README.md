@@ -443,6 +443,16 @@ waits until it has ended, even while a turn is free, and a run that hangs in ano
 turn holds up the whole line until the `--alone` gives up after its two hours. So it is
 for few and short runs.
 
+macOS gives one account a fixed number of processes, and a test that starts them without
+end takes them from every session and terminal. In December 2026 one did, and for some
+seconds other programs were refused too. So every command gets a limit from `heavy`: it
+may use a quarter of the processes that are free when it starts, on a large Mac about
+2,400. The run that goes wild is then refused more, while everything outside
+`heavy` goes on. The limit counts all processes of the account, so another heavy run can
+be refused too, and it does not end the wild one: somebody has to. The limit that this
+test had set for itself came too late: bash reads the file that `BASH_ENV` names before
+the line with `ulimit`.
+
 `heavy` counts only what is started through it, so the sessions have to be told.
 [Developer/CLAUDE.md](Developer/CLAUDE.md) does that on the maintainer's Macs. The rule
 is there, and not in the AGENTS.md beside it, because a session started in a folder
