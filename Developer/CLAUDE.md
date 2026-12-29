@@ -10,10 +10,11 @@ in front of every heavy command, and run it in the background:
 - Heavy: it starts a cluster or containers, runs a scanner, a browser, a fuzz round or a
   whole test suite, builds an image, or keeps more than four cores busy for over two
   minutes.
-- Two such runs go at once on the whole Mac; the rest wait, in order of arrival. Each of
-  yours counts. Told to run slow parts at the same time, give each heavy part its own
-  `heavy`; inside one turn, heavy parts go one after the other.
-- `heavy --alone` takes both turns, so that no other heavy run goes beside it. Whoever
+- Two such runs go at once on the whole Mac, or three while `heavy` finds room for a
+  third; the rest wait, in order of arrival. Each of yours counts. Told to run slow
+  parts at the same time, give each heavy part its own `heavy`; inside one turn, heavy
+  parts go one after the other.
+- `heavy --alone` takes all turns, so that no other heavy run goes beside it. Whoever
   comes later waits until it has ended: a few a day, ten minutes at most, and only for a
   run that a second one beside it would spoil (it measures time, or needs most of the
   Mac's cores or of Docker's memory), not for one that is just long or important:

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# heavy: runs a command that loads this Mac, while at most two such runs go at once.
+# heavy: runs a command that loads this Mac, while only a few such runs go at once: two,
+# and a third one where there is room for it.
 # Several chats (Claude Code sessions) share one Mac, and when their test runs pile up
 # it can run out of ports, stall, or freeze and restart.
 #
@@ -9,11 +10,11 @@
 #                 the others what the run is (default: the folder's name). After
 #                 MINUTES without a turn (default 120) it gives up with exit code 75,
 #                 and nothing was run.
-#                 With --alone it waits until no other run has a turn, then takes both,
+#                 With --alone it waits until no other run has a turn, then takes all,
 #                 so nothing goes beside it. That holds everyone up: whoever came later
 #                 waits until it has ended.
 #   heavy --status
-#                 what has the two turns, since when, and what waits
+#                 what has the turns, since when, and what waits
 #
 # It covers one command. A line with &&, ; or | goes into a script or, quoted, after
 # `heavy bash -c`; variables and cd go in front of heavy. A time limit goes after it, or
@@ -30,7 +31,7 @@ set -u
 
 eval "home=~$(id -un)"
 state=${HEAVY_STATE:-$home/.local/state/heavy} # HEAVY_STATE is for tests
-turns=("$state/turn-1" "$state/turn-2")
+turns=("$state/turn-1" "$state/turn-2" "$state/turn-3")
 need=1 # turns for this run; --alone: all of them
 name=${PWD##*/}
 minutes=120
@@ -42,6 +43,27 @@ prepare() {
   if ! { mkdir -p "$state" && touch "${turns[@]}"; }; then
     fail "cannot write in $state, nothing was run" 73
   fi
+  look
+}
+
+# How many of the turns this run can choose from now: two, or all where there is room
+# for a third run. For --alone it is always all.
+look() {
+  limit=2
+  if [ "$need" -gt 1 ] || room; then limit=${#turns[@]}; fi
+}
+
+# Room for a third run: 24 processors, and 16 GB of memory for Docker, because all test
+# clusters share what Docker has. Docker Desktop's own limit (Settings, Resources) can
+# be as low as 8, and two clusters can fill that. A Docker that does not answer counts
+# as no room.
+room() {
+  local gb
+  [ "$(/usr/sbin/sysctl -n hw.ncpu)" -ge 24 ] || return 1
+  gb=$(/usr/bin/curl -q -s -m 2 --unix-socket "$home/.docker/run/docker.sock" \
+    http://localhost/info |
+    sed -n 's/.*"MemTotal":\([0-9]*\)[0-9]\{9\}[^0-9].*/\1/p')
+  [ "${gb:-0}" -ge 16 ]
 }
 
 # Lock this file on that descriptor, for as long as it stays open. Code 75: another run
@@ -60,9 +82,14 @@ note() {
 }
 
 status() {
-  local file text
+  local file text i=0
   for file in "${turns[@]}"; do
-    if runs "$file"; then echo "running: $(sed 1d "$file")"; else echo "free"; fi
+    i=$((i + 1))
+    if runs "$file"; then
+      echo "running: $(sed 1d "$file")"
+    elif [ "$i" -le "$limit" ]; then
+      echo "free"
+    fi
   done
   for file in "$state"/wait-*; do
     # Read first: a run that gets its turn just now takes its ticket away.
@@ -86,7 +113,7 @@ take() {
     esac
   done
   mine=()
-  for file in "${turns[@]}"; do
+  for file in "${turns[@]:0:limit}"; do
     lock "$file" $((8 - ${#mine[@]}))
     case $? in
       0) mine+=("$file"); [ ${#mine[@]} -lt "$need" ] || return 0 ;;
@@ -161,6 +188,8 @@ until take; do
     echo "heavy: waiting for a turn" >&2
     status >&2
   fi
+  # Docker may have started, or got other settings, since this run came.
+  [ $((tries % 30)) -ne 0 ] || look
   sleep 1
 done
 [ "$tries" -lt 10 ] || echo "heavy: my turn, after $((SECONDS / 60)) min" >&2
